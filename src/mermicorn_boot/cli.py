@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
 
 import click
 
 from mermicorn_boot import __version__
 from mermicorn_boot.scaffold import scaffold
+from mermicorn_boot.schema import REPO_SCHEMA
 from mermicorn_boot.validate import validate
 
 
@@ -35,16 +37,21 @@ def create_cmd(
     base_path: str,
 ) -> None:
     """Create a new compliant Mermicorn project (proprietary by default)."""
+    if not re.fullmatch(REPO_SCHEMA["properties"]["id"]["pattern"], name):
+        raise click.BadParameter("must be a valid repository slug", param_hint="name")
     target = Path(base_path).resolve() / name
-    written = scaffold(
-        target,
-        repo_id=name,
-        display_name=display_name or name.replace("-", " ").title(),
-        lane=lane,
-        visibility=visibility,
-        purpose_problem=purpose,
-        first_proof=first_proof,
-    )
+    try:
+        written = scaffold(
+            target,
+            repo_id=name,
+            display_name=display_name or name.replace("-", " ").title(),
+            lane=lane,
+            visibility=visibility,
+            purpose_problem=purpose,
+            first_proof=first_proof,
+        )
+    except (ValueError, OSError) as exc:
+        raise click.ClickException(str(exc)) from exc
     click.echo(f"Created {target}")
     click.echo(f"Wrote {len(written)} paths")
     result = validate(target, expect_id=name)
