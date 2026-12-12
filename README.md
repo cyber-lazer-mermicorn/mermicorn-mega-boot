@@ -9,16 +9,16 @@ Generates project scaffolding, validation, templates, and setup so every new Mer
 Cherry and any operator building inside the Mermicorn Grove.
 
 ## 3. What exists today
-Foundation structure and shared contract. Bootstrap scripts and templates are next.
+An executable Python CLI validates the contract before filesystem writes, builds in a sibling staging directory and publishes a complete foundation only after validation. Generated projects contain their own working contract validator and fail-closed CI.
 
 ## 4. What is planned
-One-command scaffold that produces README, STATUS, ROADMAP, ARCHITECTURE, SECURITY, CONTRIBUTING, CHANGELOG, mermicorn.repo.yaml, docs/, examples/, schemas/, tests/, and .github/ stubs.
+Vertical-specific product templates and interactive setup are future work. A generated foundation is not a finished product.
 
 ## 5. What it does not claim
 Does not replace domain judgment or production code. It only ensures structural compliance.
 
 ## 6. First proof artifact
-A working one-command scaffold that creates a fully compliant empty project.
+A generated foundation that passes its real bundled validator; corrupting the contract causes a nonzero exit.
 
 ## 7. Shared Mermicorn services
 This *is* the boot service. Consumed by every other repository.
@@ -66,4 +66,16 @@ No secrets. Scaffold output never includes credentials.
 | Operator Apprenticeship | [cherry-operator-apprenticeship](https://github.com/cyber-lazer-mermicorn/cherry-operator-apprenticeship) |
 
 ---
-*MIT License for reusable automation. © Cherry for original brand and conceptual material.*
+*Proprietary — see LICENSE and RIGHTS.md. © Cherry.*
+
+## Run the actual generator
+
+```sh
+python -m pip install -e ".[dev]"
+mermicorn-boot create demo-project --lane ai-core --purpose "Demonstrate a validated project foundation." --first-proof working-demo
+mermicorn-boot validate demo-project
+python demo-project/scripts/validate_contract.py
+python -m pytest tests/ -v
+```
+
+Canonical Grove lanes are supported alongside legacy lane values. Invalid contracts and unsafe target names are rejected before publication; existing nonempty directories are preserved. The bundled validator is a snapshot of the generator's own validation implementation, not a substitute product test. No GitHub repository or deployment is created by the local scaffold command.

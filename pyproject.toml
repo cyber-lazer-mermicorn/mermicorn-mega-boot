@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mermicorn-boot"
-version = "0.1.1"
+version = "0.1.2"
 description = "Mermicorn Mega Boot — scaffold and validate compliant Mermicorn projects"
 readme = "README.md"
 requires-python = ">=3.11"

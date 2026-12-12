@@ -1,23 +1,21 @@
 # Status
 
-**State:** BUILDING  
-**Last updated:** 2026-08-09
+**State:** BUILDING — executable foundation generator  
+**Last updated:** 2026-12-12
 
-## What Exists
+## Working behavior
 
-- Functional CLI with schema validation
-- Template system for compliant project scaffolding
-- Shared contract (`mermicorn.repo.yaml`) enforcement
-- Proprietary rights posture and license instrument
-- Test suite for scaffold output validation
+- CLI create and validate commands; real schema validation, safe YAML serialization, preflight and staged publication.
+- Canonical Grove lane/status values plus compatible legacy values.
+- Each scaffold includes the actual contract validation implementation and a CI workflow that fails on invalid contracts.
+- Regression coverage for unsafe targets, invalid contract rollback, punctuation, Unicode, large inputs and concurrent creation; no literal-only placeholder tests.
+- Proprietary rights posture unchanged.
 
-## What's Next
+## Remaining work
 
-- One-command scaffold that produces all foundation files
-- Interactive mode for guided project setup
-- Template marketplace for vertical-specific scaffolds
-- Integration with mermicorn-graphic-ai for asset generation
+- Vertical-specific templates, interactive setup and live integration with shared services.
+- Product behavior and deployment verification are separate from structural validation.
 
-## Quality Gate
+## Quality gate
 
-First pass is last pass. No placeholders. Born to work. If it ships, it runs.
+Run `python -m pytest tests/ -v`; verify generated projects with `python scripts/validate_contract.py` inside their root. Existing repositories require their own runtime and capability audits.
