@@ -3,9 +3,15 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
+import tempfile
+
+import yaml
+from jsonschema import Draft202012Validator
 
 from mermicorn_boot import templates
-from mermicorn_boot.schema import REQUIRED_DIRS
+from mermicorn_boot.schema import REPO_SCHEMA, REQUIRED_DIRS
+from mermicorn_boot.validate import validate
 
 
 def scaffold(
@@ -18,12 +24,49 @@ def scaffold(
     purpose_problem: str,
     first_proof: str,
 ) -> list[Path]:
-    """Create a full compliant project. Returns list of written paths."""
+    """Validate first, stage in a sibling directory, then publish the complete project."""
+    if not re.fullmatch(REPO_SCHEMA["properties"]["id"]["pattern"], repo_id):
+        raise ValueError("Invalid repository slug")
+    contract = templates.repo_yaml(
+        repo_id, display_name, lane, visibility, purpose_problem, first_proof
+    )
+    errors = list(Draft202012Validator(REPO_SCHEMA).iter_errors(yaml.safe_load(contract)))
+    if errors:
+        raise ValueError("; ".join(error.message for error in errors))
+    if target.is_symlink():
+        raise ValueError("Target must not be a symlink")
     target = target.resolve()
-    if target.exists() and any(target.iterdir()):
-        raise FileExistsError(f"Target is not empty: {target}")
+    if target.exists() and (not target.is_dir() or any(target.iterdir())):
+        raise FileExistsError(f"Target is not an empty directory: {target}")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".mermicorn-stage-", dir=target.parent) as tmp:
+        stage = Path(tmp) / repo_id
+        stage.mkdir()
+        written = _write_project(
+            stage, repo_id=repo_id, display_name=display_name, lane=lane,
+            visibility=visibility, purpose_problem=purpose_problem, first_proof=first_proof,
+        )
+        result = validate(stage, expect_id=repo_id)
+        if not result.ok:
+            raise ValueError("; ".join(result.errors))
+        if target.is_symlink() or (target.exists() and
+                                   (not target.is_dir() or any(target.iterdir()))):
+            raise FileExistsError(f"Target changed during scaffold: {target}")
+        # Same-filesystem publication: the OS refuses to replace a nonempty directory.
+        stage.rename(target)
+        return [target / path.relative_to(stage) for path in written]
 
-    target.mkdir(parents=True, exist_ok=True)
+
+def _write_project(
+    target: Path,
+    *,
+    repo_id: str,
+    display_name: str,
+    lane: str,
+    visibility: str,
+    purpose_problem: str,
+    first_proof: str,
+) -> list[Path]:
     written: list[Path] = []
 
     files: dict[str, str] = {
@@ -58,6 +101,19 @@ def scaffold(
         keep.write_text("", encoding="utf-8")
         written.append(keep)
 
+    # Ship the same executable validator and schema with each project so CI
+    # cannot fall back to parsing YAML without verifying its contract.
+    scripts = target / "scripts"
+    package = scripts / "mermicorn_boot"
+    package.mkdir(parents=True)
+    for name in ("__init__.py", "schema.py", "validate.py"):
+        output = package / name
+        output.write_bytes(Path(__file__).with_name(name).read_bytes())
+        written.append(output)
+    runner = scripts / "validate_contract.py"
+    runner.write_text(_validator_entrypoint(), encoding="utf-8")
+    written.append(runner)
+
     workflows = target / ".github" / "workflows"
     workflows.mkdir(parents=True, exist_ok=True)
     wf = workflows / "mermicorn-validate.yml"
@@ -76,6 +132,24 @@ def scaffold(
     return written
 
 
+def _validator_entrypoint() -> str:
+    return """from pathlib import Path
+import sys
+
+from mermicorn_boot.validate import validate
+
+if __name__ == "__main__":
+    result = validate(Path(__file__).resolve().parents[1])
+    for warning in result.warnings:
+        print(f"warning: {warning}", file=sys.stderr)
+    for error in result.errors:
+        print(f"error: {error}", file=sys.stderr)
+    if result.ok:
+        print("Validation: OK")
+    raise SystemExit(0 if result.ok else 1)
+"""
+
+
 def _validate_workflow() -> str:
     return """name: mermicorn-validate
 
@@ -83,6 +157,9 @@ on:
   push:
     branches: [main]
   pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   validate:
@@ -92,13 +169,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install mermicorn-boot
-        run: pip install -e ".[dev]" || pip install pyyaml jsonschema click
+      - name: Install validator dependencies
+        run: python -m pip install PyYAML==6.0.2 jsonschema==4.23.0
       - name: Validate contract
-        run: |
-          if command -v mermicorn-boot >/dev/null 2>&1; then
-            mermicorn-boot validate .
-          else
-            python -c "import yaml, pathlib; p=pathlib.Path('mermicorn.repo.yaml'); assert p.exists(); yaml.safe_load(p.read_text())"
-          fi
+        run: python scripts/validate_contract.py
 """
