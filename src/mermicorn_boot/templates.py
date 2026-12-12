@@ -214,41 +214,31 @@ def repo_yaml(
     purpose_problem: str,
     first_proof: str,
 ) -> str:
-    return dedent(f"""\
-    schema_version: "1.0"
+    import yaml
 
-    id: {repo_id}
-    display_name: {display_name}
-    owner: cherry
-    lane: {lane}
-    visibility: {visibility}
-    status: foundation
+    return yaml.safe_dump({
+        "schema_version": "1.0",
+        "id": repo_id,
+        "display_name": display_name,
+        "owner": "cherry",
+        "lane": lane,
+        "visibility": visibility,
+        "status": "foundation",
+        "purpose": {"problem": purpose_problem, "audience": ["Cherry", "portfolio reviewers"]},
+        "shared_services": {
+            "boot": "mermicorn-mega-boot",
+            "memory": "mermicorn-memory",
+            "token_efficiency": "mermicorn-token-saver",
+            "graphics": "mermicorn-graphic-ai",
+            "commerce": "mermicorn-commerce-ai",
+        },
+        "privacy": {
+            "public": ["templates", "sanitized_case_studies"],
+            "private": ["credentials", "unpublished_source"],
+        },
+        "first_proof": {"artifact": first_proof, "status": "planned"},
+    }, sort_keys=False, allow_unicode=True)
 
-    purpose:
-      problem: {purpose_problem}
-      audience:
-        - Cherry
-        - portfolio reviewers
-
-    shared_services:
-      boot: mermicorn-mega-boot
-      memory: mermicorn-memory
-      token_efficiency: mermicorn-token-saver
-      graphics: mermicorn-graphic-ai
-      commerce: mermicorn-commerce-ai
-
-    privacy:
-      public:
-        - templates
-        - sanitized_case_studies
-      private:
-        - credentials
-        - unpublished_source
-
-    first_proof:
-      artifact: {first_proof}
-      status: planned
-    """)
 
 
 def gitignore() -> str:
